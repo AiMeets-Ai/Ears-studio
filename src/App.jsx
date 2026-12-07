@@ -1,329 +1,149 @@
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import "./styles.css";
 
-const initialFiles = [
-  {
-    name: "index.html",
-    language: "html",
-    content: `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>New EARS Project</title>
-</head>
-<body>
-<div id="root"></div>
-<script type="module" src="/src/main.jsx"></script>
-</body>
-</html>`
-  },
-  {
-    name: "src/App.jsx",
-    language: "jsx",
-    content: `export default function App() {
-  return (
-    <main style={{ padding: 48, fontFamily: "Arial" }}>
-      <p>YOUR FIRST BUILD</p>
-      <h1>Your next big idea starts here.</h1>
-      <p>Edit this file or ask EARS AI to help you build.</p>
-    </main>
-  );
-}`
-  },
-  {
-    name: "src/styles.css",
-    language: "css",
-    content: `:root { font-family: Inter, Arial, sans-serif; color: #f5f7ff; background: #090d18; }
-body { margin: 0; }`
-  }
+const starter = [
+  { id: 1, type: "heading", text: "Build something extraordinary", color: "#ffffff", size: 42 },
+  { id: 2, type: "text", text: "Your next big idea starts here.", color: "#aab5ca", size: 17 },
+  { id: 3, type: "button", text: "Get started", color: "#ffffff", size: 15 }
 ];
 
-const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
-
 export default function App() {
-  const [files, setFiles] = useState(() => {
-    try {
-      const saved = localStorage.getItem("ears-studio-files-v1");
-      return saved ? JSON.parse(saved) : initialFiles;
-    } catch {
-      return initialFiles;
-    }
-  });
+  const [project, setProject] = useState("AI MEETS");
+  const [elements, setElements] = useState(starter);
+  const [selected, setSelected] = useState(1);
+  const [device, setDevice] = useState("desktop");
 
-  const [activeFile, setActiveFile] = useState("src/App.jsx");
-  const [prompt, setPrompt] = useState("");
-  const [notice, setNotice] = useState("Workspace ready.");
-  const [busy, setBusy] = useState(false);
-  const [previewKey, setPreviewKey] = useState(0);
-
-  useEffect(() => {
-    localStorage.setItem("ears-studio-files-v1", JSON.stringify(files));
-  }, [files]);
-
-  const currentFile = useMemo(
-    () => files.find(file => file.name === activeFile) || files[0],
-    [files, activeFile]
+  const active = useMemo(
+    () => elements.find(item => item.id === selected),
+    [elements, selected]
   );
 
-  function updateCurrentFile(content) {
-    setFiles(current =>
-      current.map(file =>
-        file.name === activeFile ? { ...file, content } : file
-      )
-    );
-    setNotice("Changes saved locally.");
+  function addElement(type) {
+    const id = Math.max(0, ...elements.map(item => item.id)) + 1;
+    const item = {
+      id,
+      type,
+      text: type === "heading" ? "New heading" :
+        type === "button" ? "New button" : "New text",
+      color: "#ffffff",
+      size: type === "heading" ? 32 : 16
+    };
+    setElements([...elements, item]);
+    setSelected(id);
   }
 
-  function addFile() {
-    const raw = window.prompt("New file path (example: src/components/Header.jsx)");
-    if (!raw) return;
+  function updateElement(key, value) {
+    setElements(items => items.map(item =>
+      item.id === selected ? { ...item, [key]: value } : item
+    ));
+  }
 
-    const name = raw.trim().replace(/^\/+/, "");
+  function removeElement() {
+    setElements(items => items.filter(item => item.id !== selected));
+    setSelected(null);
+  }
 
-    if (!name || files.some(file => file.name === name)) {
-      setNotice("Invalid or existing filename.");
-      return;
+  function renderElement(item) {
+    const style = {
+      color: item.color,
+      fontSize: `${item.size}px`,
+      margin: "16px 0"
+    };
+
+    if (item.type === "heading") return <h1 style={style}>{item.text}</h1>;
+    if (item.type === "button") {
+      return <button className="preview-button" style={style}>{item.text}</button>;
     }
-
-    const extension = name.split(".").pop().toLowerCase();
-
-    const language = {
-      jsx: "jsx",
-      js: "javascript",
-      ts: "typescript",
-      tsx: "tsx",
-      css: "css",
-      html: "html",
-      json: "json",
-      md: "markdown"
-    }[extension] || "text";
-
-    setFiles(current => [
-      ...current,
-      { name, language, content: "" }
-    ]);
-
-    setActiveFile(name);
-    setNotice(`Created ${name}.`);
-  }
-
-  function deleteFile() {
-    if (!currentFile || files.length === 1) return;
-    if (!window.confirm(`Delete ${currentFile.name}?`)) return;
-
-    const next = files.filter(file => file.name !== currentFile.name);
-
-    setFiles(next);
-    setActiveFile(next[0].name);
-    setNotice("File deleted.");
-  }
-
-  async function generate() {
-    if (!prompt.trim() || busy) return;
-
-    setBusy(true);
-    setNotice("EARS AI is preparing your changes...");
-
-    try {
-      const response = await fetch(
-        `${API_BASE}/api/ai/generate`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            prompt: prompt.trim(),
-            files
-          })
-        }
-      );
-
-      const data = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        throw new Error(data.error || `AI request failed (${response.status}).`);
-      }
-
-      if (!Array.isArray(data.files) || !data.files.length) {
-        throw new Error("AI returned no project files.");
-      }
-
-      setFiles(data.files.map(file => ({
-        name: file.name,
-        language: file.type || file.name.split(".").pop() || "text",
-        content: file.content || ""
-      })));
-
-      setActiveFile(data.files[0].name);
-      setPrompt("");
-      setPreviewKey(key => key + 1);
-      setNotice(data.message || "Project changes generated.");
-
-    } catch (error) {
-      setNotice(error.message || "Could not reach the AI service.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function downloadProject() {
-    const payload = files
-      .map(file => `===== ${file.name} =====\n${file.content}`)
-      .join("\n\n");
-
-    const blob = new Blob(
-      [payload],
-      { type: "text/plain;charset=utf-8" }
-    );
-
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-
-    anchor.href = url;
-    anchor.download = "ears-project-source.txt";
-    anchor.click();
-
-    URL.revokeObjectURL(url);
-    setNotice("Project source downloaded.");
-  }
-
-  function resetWorkspace() {
-    if (!window.confirm("Reset this browser workspace to the starter project?")) return;
-
-    setFiles(initialFiles);
-    setActiveFile("src/App.jsx");
-    setNotice("Starter workspace restored.");
+    return <p style={style}>{item.text}</p>;
   }
 
   return (
-    <main className="ears-shell">
-      <header className="topbar">
-        <a className="brand" href="#">
-          <span className="brand-mark">∞</span>
-          <span className="brand-name">
-            EARS<span>STUDIO</span>
-          </span>
-        </a>
-
-        <div className="topbar-center">
-          <span className="live-dot" />
-          BUILD ENVIRONMENT
+    <main className="studio">
+      <header className="studio-topbar">
+        <div className="studio-brand">
+          <span className="studio-symbol">∞</span>
+          <div><strong>EARS</strong><small>STUDIO</small></div>
         </div>
-
-        <div className="topbar-actions">
-          <button className="quiet-button" onClick={downloadProject}>
-            Export source
-          </button>
-
-          <button
-            className="primary-small"
-            onClick={() => setPreviewKey(key => key + 1)}
-          >
-            Refresh preview
-          </button>
+        <div className="project-name">
+          <span>PROJECT</span>
+          <input value={project} onChange={e => setProject(e.target.value)} />
+        </div>
+        <div className="top-actions">
+          <span className="save-status">● Saved locally</span>
+          <button onClick={() => window.print()}>Export view</button>
         </div>
       </header>
 
-      <section className="hero">
-        <div>
-          <div className="eyebrow">
-            <span />
-            YOUR IDEAS. ENGINEERED.
+      <div className="studio-layout">
+        <aside className="studio-sidebar">
+          <p className="section-label">WORKSPACE</p>
+          <button className="nav-active">▦ Visual builder</button>
+          <button onClick={() => addElement("heading")}>＋ Add heading</button>
+          <button onClick={() => addElement("text")}>＋ Add text</button>
+          <button onClick={() => addElement("button")}>＋ Add button</button>
+
+          <div className="layer-heading">
+            <p className="section-label">LAYERS</p>
+            <span>{elements.length}</span>
           </div>
-
-          <h1>
-            Make something
-            <br />
-            <em>extraordinary.</em>
-          </h1>
-
-          <p className="hero-copy">
-            A command centre for turning ambitious ideas into real software.
-          </p>
-        </div>
-
-        <div className="hero-orbit" aria-hidden="true">
-          <div className="orbit orbit-one" />
-          <div className="orbit orbit-two" />
-          <div className="orbit-core">∞</div>
-          <i className="orbit-point point-one" />
-          <i className="orbit-point point-two" />
-        </div>
-      </section>
-
-      <section className="workbench">
-        <aside className="panel file-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="panel-kicker">PROJECT</span>
-              <h2>Explorer</h2>
-            </div>
-
-            <button className="icon-button" title="Add file" onClick={addFile}>
-              ＋
+          {elements.map(item => (
+            <button
+              key={item.id}
+              className={`layer ${selected === item.id ? "layer-selected" : ""}`}
+              onClick={() => setSelected(item.id)}
+            >
+              <span>{item.type === "heading" ? "T" : item.type === "button" ? "▣" : "¶"}</span>
+              {item.text}
             </button>
-          </div>
-
-          <div className="project-label">
-            <span className="folder-icon">▾</span>
-            EARS PROJECT
-          </div>
-
-          <div className="file-list">
-            {files.map(file => (
-              <button
-                key={file.name}
-                className={`file-row ${activeFile === file.name ? "selected" : ""}`}
-                onClick={() => setActiveFile(file.name)}
-              >
-                <span className="file-type">
-                  {file.name.split(".").pop().toUpperCase().slice(0, 3)}
-                </span>
-                <span>{file.name}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="file-panel-bottom">
-            <button className="text-action" onClick={deleteFile}>
-              Delete selected file
-            </button>
-
-            <button className="text-action" onClick={resetWorkspace}>
-              Reset workspace
-            </button>
-          </div>
+          ))}
         </aside>
 
-        <section className="panel editor-panel">
-          <div className="panel-heading editor-toolbar">
-            <div className="tab-title">
-              <span className="file-type">
-                {(currentFile?.language || "TXT").toUpperCase().slice(0, 3)}
-              </span>
-              {currentFile?.name || "No file selected"}
+        <section className="builder-area">
+          <div className="builder-toolbar">
+            <div><strong>{project || "Untitled project"}</strong><span> / Visual canvas</span></div>
+            <div className="device-controls">
+              <button className={device === "desktop" ? "chosen" : ""} onClick={() => setDevice("desktop")}>Desktop</button>
+              <button className={device === "mobile" ? "chosen" : ""} onClick={() => setDevice("mobile")}>Mobile</button>
             </div>
-
-            <span className="editor-state">LOCAL WORKSPACE</span>
           </div>
 
-          <textarea
-            className="code-editor"
-            aria-label="Code editor"
-            spellCheck="false"
-            value={currentFile?.content || ""}
-            onChange={event => updateCurrentFile(event.target.value)}
-          />
-
-          <div className="editor-footer">
-            <span>Changes save automatically</span>
-            <span>{currentFile?.content.length || 0} characters</span>
+          <div className="canvas-stage">
+            <div className={`preview-canvas ${device}`}>
+              <div className="canvas-brand">∞ <span>AI MEETS</span></div>
+              {elements.map(item => (
+                <div
+                  key={item.id}
+                  className={`canvas-element ${selected === item.id ? "element-selected" : ""}`}
+                  onClick={() => setSelected(item.id)}
+                >
+                  {renderElement(item)}
+                </div>
+              ))}
+            </div>
           </div>
+          <footer className="canvas-footer">
+            <span>Visual canvas · {device}</span>
+            <span>{elements.length} elements</span>
+          </footer>
         </section>
-      </section>
+
+        <aside className="properties-panel">
+          <p className="section-label">INSPECTOR</p>
+          {active ? (
+            <>
+              <h3>Element properties</h3>
+              <label>Content</label>
+              <textarea value={active.text} onChange={e => updateElement("text", e.target.value)} />
+              <label>Text colour</label>
+              <input type="color" value={active.color} onChange={e => updateElement("color", e.target.value)} />
+              <label>Font size · {active.size}px</label>
+              <input type="range" min="10" max="64" value={active.size} onChange={e => updateElement("size", Number(e.target.value))} />
+              <button className="delete-element" onClick={removeElement}>Delete element</button>
+            </>
+          ) : <p>Select an element on the canvas to edit it.</p>}
+        </aside>
+      </div>
     </main>
   );
 }
