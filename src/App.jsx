@@ -1,4 +1,3 @@
-
 import { useMemo, useState } from "react";
 import "./styles.css";
 
@@ -52,9 +51,11 @@ export default function App() {
     };
 
     if (item.type === "heading") return <h1 style={style}>{item.text}</h1>;
+
     if (item.type === "button") {
       return <button className="preview-button" style={style}>{item.text}</button>;
     }
+
     return <p style={style}>{item.text}</p>;
   }
 
@@ -65,10 +66,12 @@ export default function App() {
           <span className="studio-symbol">∞</span>
           <div><strong>EARS</strong><small>STUDIO</small></div>
         </div>
+
         <div className="project-name">
           <span>PROJECT</span>
           <input value={project} onChange={e => setProject(e.target.value)} />
         </div>
+
         <div className="top-actions">
           <span className="save-status">● Saved locally</span>
           <button onClick={() => window.print()}>Export view</button>
@@ -87,6 +90,7 @@ export default function App() {
             <p className="section-label">LAYERS</p>
             <span>{elements.length}</span>
           </div>
+
           {elements.map(item => (
             <button
               key={item.id}
@@ -101,7 +105,11 @@ export default function App() {
 
         <section className="builder-area">
           <div className="builder-toolbar">
-            <div><strong>{project || "Untitled project"}</strong><span> / Visual canvas</span></div>
+            <div>
+              <strong>{project || "Untitled project"}</strong>
+              <span> / Visual canvas</span>
+            </div>
+
             <div className="device-controls">
               <button className={device === "desktop" ? "chosen" : ""} onClick={() => setDevice("desktop")}>Desktop</button>
               <button className={device === "mobile" ? "chosen" : ""} onClick={() => setDevice("mobile")}>Mobile</button>
@@ -111,6 +119,7 @@ export default function App() {
           <div className="canvas-stage">
             <div className={`preview-canvas ${device}`}>
               <div className="canvas-brand">∞ <span>AI MEETS</span></div>
+
               {elements.map(item => (
                 <div
                   key={item.id}
@@ -122,6 +131,7 @@ export default function App() {
               ))}
             </div>
           </div>
+
           <footer className="canvas-footer">
             <span>Visual canvas · {device}</span>
             <span>{elements.length} elements</span>
@@ -130,18 +140,24 @@ export default function App() {
 
         <aside className="properties-panel">
           <p className="section-label">INSPECTOR</p>
+
           {active ? (
             <>
               <h3>Element properties</h3>
               <label>Content</label>
               <textarea value={active.text} onChange={e => updateElement("text", e.target.value)} />
+
               <label>Text colour</label>
               <input type="color" value={active.color} onChange={e => updateElement("color", e.target.value)} />
+
               <label>Font size · {active.size}px</label>
               <input type="range" min="10" max="64" value={active.size} onChange={e => updateElement("size", Number(e.target.value))} />
+
               <button className="delete-element" onClick={removeElement}>Delete element</button>
             </>
-          ) : <p>Select an element on the canvas to edit it.</p>}
+          ) : (
+            <p>Select an element on the canvas to edit it.</p>
+          )}
         </aside>
       </div>
     </main>
